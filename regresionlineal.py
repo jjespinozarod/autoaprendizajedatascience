@@ -87,3 +87,96 @@ print(mae, rmse, r2)
 
 # Un mal R² no se arregla con magia, se arregla entendiendo mejor el problema y los datos.
 
+# Variables de retraso (lags)
+
+df = df.sort_values("fecha")
+
+df["ingresos_lag_1"] = df["ingresos"].shift(1)
+df["ingresos_lag_7"] = df["ingresos"].shift(7)
+
+# Medias móviles
+
+df["media_7"] = df["ingresos"].rolling(7).mean()
+
+# Eliminar filas inválidas
+
+df = df.dropna() # Esto es obligatorio después de usar shift y rolling.
+
+# Redefinir X e y
+
+X = df[
+    ["mes", "dia_semana", "promocion",
+     "ingresos_lag_1", "ingresos_lag_7", "media_7"]
+]
+
+y = df["ingresos"]
+
+# Reentrenar modelo base
+
+from sklearn.model_selection import train_test_split
+from sklearn.linear_model import LinearRegression
+
+X_train, X_test, y_train, y_test = train_test_split(
+    X, y, test_size=0.2, random_state=42
+)
+
+model = LinearRegression()
+model.fit(X_train, y_train)
+
+y_pred = model.predict(X_test)
+
+# Re-evaluar
+
+r2_score(y_test, y_pred)
+
+mae = mean_absolute_error(y_test, y_pred)
+mse = mean_squared_error(y_test, y_pred)
+rmse = mse ** 0.5
+r2 = r2_score(y_test, y_pred)
+
+print(mae, rmse, r2)
+
+# El modelo empeoró al agregar lags y medias móviles.
+# Y eso NO es un error. Es información valiosa.
+
+# Estás usando train_test_split aleatorio con datos temporales ⚠️
+
+# Cuando usas lags: mezclas pasado y futuro, el modelo ve información inconsistente y se rompe la estructura temporal
+# Series temporales NO se separan aleatoriamente.
+
+# El modelo base ya explicaba bien el patrón
+
+# Un R² de 0.84 indica que:
+# mes, dia_semana, promocion ya explicaban casi todo.
+# Agregar lags: introdujo ruido, aumentó colinealidad o confundió al modelo lineal
+
+# Separación temporal 80 / 20
+
+split_index = int(len(df) * 0.8)
+
+X_train = X.iloc[:split_index]
+X_test  = X.iloc[split_index:]
+
+y_train = y.iloc[:split_index]
+y_test  = y.iloc[split_index:]
+
+# Reentrenar regresión lineal
+
+from sklearn.linear_model import LinearRegression
+from sklearn.metrics import mean_absolute_error, mean_squared_error, r2_score
+
+model = LinearRegression()
+model.fit(X_train, y_train)
+
+y_pred = model.predict(X_test)
+
+mae = mean_absolute_error(y_test, y_pred)
+rmse = mean_squared_error(y_test, y_pred) ** 0.5
+r2 = r2_score(y_test, y_pred)
+
+print(mae, rmse, r2)
+
+# Por qué este tipo de split representa mejor la realidad del negocio que uno aleatorio?
+# Porque respeta el orden cronológico de los datos y evita que el modelo aprenda información del futuro al entrenar.
+# En series temporales no se mezclan pasado y futuro.
+
