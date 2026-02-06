@@ -83,3 +83,5 @@ y_pred = test["lag_1"]
 from sklearn.metrics import mean_absolute_error, r2_score
 
 print(mean_absolute_error(y_true, y_pred), r2_score(y_true, y_pred))
+
+# Si el baseline temporal falla, el ML complejo también fallará
